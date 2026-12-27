@@ -1,0 +1,16 @@
+# Maxfiy sozlamalar (HECH QACHON GitHub ga yuklamang!)
+.env
+
+# Python virtual muhiti va kesh
+.venv/
+__pycache__/
+*.py[cod]
+
+# Vaqtinchalik tunnel fayllari
+cloudflared.exe
+cloudflared.log
+*.log
+
+# OS fayllari
+.DS_Store
+Thumbs.db
