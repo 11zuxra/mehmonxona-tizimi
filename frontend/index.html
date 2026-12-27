@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mehmonxona Boshqaruv Tizimi</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">M</div>
+      <div>
+        <h1>Mehmonxona Boshqaruv Tizimi</h1>
+        <p class="subtitle">PostgreSQL 13+ · FastAPI · Interaktiv xonalar xaritasi</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="dbStatus" class="status-pill status-loading">Baza tekshirilmoqda…</span>
+      <button class="btn btn-primary" id="btnNewBooking">+ Tezkor bron</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="map" role="tab">Xonalar xaritasi</button>
+    <button class="tab" data-tab="bookings" role="tab">Bronlar</button>
+    <button class="tab" data-tab="guests" role="tab">Mehmonlar</button>
+    <button class="tab" data-tab="payments" role="tab">To'lovlar</button>
+    <button class="tab" data-tab="reports" role="tab">Hisobotlar</button>
+  </nav>
+
+  <main class="container">
+    <!-- KPI summary strip -->
+    <section class="kpi-grid" id="kpiStrip">
+      <div class="kpi-card">
+        <span class="kpi-label">Jami xonalar</span>
+        <strong class="kpi-value" id="kpiTotal">—</strong>
+      </div>
+      <div class="kpi-card kpi-free">
+        <span class="kpi-label">Bo'sh</span>
+        <strong class="kpi-value" id="kpiFree">—</strong>
+      </div>
+      <div class="kpi-card kpi-busy">
+        <span class="kpi-label">Band</span>
+        <strong class="kpi-value" id="kpiBusy">—</strong>
+      </div>
+      <div class="kpi-card kpi-repair">
+        <span class="kpi-label">Ta'mirda</span>
+        <strong class="kpi-value" id="kpiRepair">—</strong>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Jami daromad</span>
+        <strong class="kpi-value" id="kpiRevenue">—</strong>
+      </div>
+      <div class="kpi-card kpi-debt">
+        <span class="kpi-label">Faol qarz</span>
+        <strong class="kpi-value" id="kpiDebt">—</strong>
+      </div>
+    </section>
+
+    <!-- TAB 1: Interactive Room Map -->
+    <section class="tab-panel active" id="panel-map">
+      <div class="toolbar">
+        <div class="filter-group">
+          <label>
+            Qavat
+            <select id="filterFloor">
+              <option value="">Barchasi</option>
+              <option value="1">1-qavat</option>
+              <option value="2">2-qavat</option>
+              <option value="3">3-qavat</option>
+              <option value="4">4-qavat</option>
+            </select>
+          </label>
+          <label>
+            Holat
+            <select id="filterStatus">
+              <option value="">Barchasi</option>
+              <option value="Bo'sh">Bo'sh</option>
+              <option value="Band">Band</option>
+              <option value="Ta'mirda">Ta'mirda</option>
+            </select>
+          </label>
+          <label>
+            Turi
+            <select id="filterType">
+              <option value="">Barchasi</option>
+            </select>
+          </label>
+        </div>
+        <div class="filter-group date-search">
+          <label>
+            Kirish
+            <input type="date" id="searchIn" />
+          </label>
+          <label>
+            Chiqish
+            <input type="date" id="searchOut" />
+          </label>
+          <button class="btn btn-secondary" id="btnSearchFree">Bo'shlarini topish</button>
+          <button class="btn btn-ghost" id="btnClearFree" title="Filtrni tozalash">Tozalash</button>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span><i class="dot dot-free"></i> Bo'sh</span>
+        <span><i class="dot dot-busy"></i> Band</span>
+        <span><i class="dot dot-repair"></i> Ta'mirda</span>
+        <span id="freeSearchBadge" class="badge hidden"></span>
+      </div>
+
+      <div id="roomMapContainer" class="floor-list">
+        <p class="empty-msg">Yuklanmoqda…</p>
+      </div>
+    </section>
+
+    <!-- TAB 2: Bookings -->
+    <section class="tab-panel" id="panel-bookings">
+      <div class="toolbar">
+        <div class="filter-group">
+          <input type="search" id="bookingSearch" placeholder="Mehmon, xona yoki tur bo'yicha qidirish…" />
+          <select id="bookingStatusFilter">
+            <option value="">Barcha holatlar</option>
+            <option value="Faol">Faol</option>
+            <option value="Yakunlangan">Yakunlangan</option>
+            <option value="Bekor qilingan">Bekor qilingan</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" id="btnNewBookingTab">+ Yangi bron</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Mehmon</th>
+              <th>Xona</th>
+              <th>Kirish</th>
+              <th>Chiqish</th>
+              <th>Kun</th>
+              <th>Jami</th>
+              <th>To'langan</th>
+              <th>Qarz</th>
+              <th>Holat</th>
+              <th>Amallar</th>
+            </tr>
+          </thead>
+          <tbody id="bookingsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: Guests -->
+    <section class="tab-panel" id="panel-guests">
+      <div class="toolbar">
+        <div class="filter-group">
+          <input type="search" id="guestSearch" placeholder="Ism, familiya, passport yoki telefon…" />
+        </div>
+        <button class="btn btn-primary" id="btnNewGuest">+ Yangi mehmon</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>F.I.Sh</th>
+              <th>Passport</th>
+              <th>Telefon</th>
+              <th>Email</th>
+              <th>Faol bronlar</th>
+              <th>Amal</th>
+            </tr>
+          </thead>
+          <tbody id="guestsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: Payments -->
+    <section class="tab-panel" id="panel-payments">
+      <div class="toolbar">
+        <h3>To'lovlar tarixi</h3>
+        <button class="btn btn-primary" id="btnNewPayment">+ To'lov qo'shish</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Bron #</th>
+              <th>Mehmon</th>
+              <th>Xona</th>
+              <th>Summa</th>
+              <th>Usul</th>
+              <th>Sana</th>
+            </tr>
+          </thead>
+          <tbody id="paymentsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 5: Reports -->
+    <section class="tab-panel" id="panel-reports">
+      <div class="reports-grid">
+        <div class="card">
+          <h3>Xona turlari bo'yicha daromad</h3>
+          <div id="reportByType" class="bar-list"></div>
+        </div>
+        <div class="card">
+          <h3>Qavatlar bo'yicha bandlik</h3>
+          <div id="reportByFloor" class="bar-list"></div>
+        </div>
+        <div class="card">
+          <h3>To'lov usullari ulushi</h3>
+          <div id="reportByMethod" class="bar-list"></div>
+        </div>
+        <div class="card">
+          <h3>O'rtachadan ko'p sarflagan mehmonlar</h3>
+          <div id="reportTopGuests"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Room Detail Modal -->
+  <div class="modal-backdrop hidden" id="roomModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="roomModalTitle">Xona</h2>
+        <button class="icon-btn" data-close="roomModal" aria-label="Yopish">&times;</button>
+      </div>
+      <div id="roomModalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Quick Booking Modal (tezkor_bron) -->
+  <div class="modal-backdrop hidden" id="bookingModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Tezkor bron (Tranzaksiya)</h2>
+        <button class="icon-btn" data-close="bookingModal" aria-label="Yopish">&times;</button>
+      </div>
+      <form id="bookingForm" class="modal-body form-grid">
+        <label>
+          Mehmon
+          <select name="mehmon_id" id="bMehmon" required></select>
+        </label>
+        <label>
+          Xona
+          <select name="xona_id" id="bXona" required></select>
+        </label>
+        <label>
+          Kirish sanasi
+          <input type="date" name="kirish_sana" id="bKirish" required />
+        </label>
+        <label>
+          Chiqish sanasi
+          <input type="date" name="chiqish_sana" id="bChiqish" required />
+        </label>
+        <div class="price-preview full-width" id="pricePreview">
+          Jami narx: sanalar va xonani tanlang
+        </div>
+        <label>
+          Oldindan to'lov (so'm)
+          <input type="number" name="oldindan_tolov" id="bOldindan" min="0" step="1000" value="0" />
+        </label>
+        <label>
+          To'lov usuli
+          <select name="usul" id="bUsul">
+            <option value="Naqd">Naqd</option>
+            <option value="Karta">Karta</option>
+            <option value="O'tkazma">O'tkazma</option>
+          </select>
+        </label>
+        <p class="form-hint full-width">
+          Bron va oldindan to'lov bitta tranzaksiyada (`tezkor_bron`) bajariladi: xato bo'lsa hammasi bekor qilinadi (ROLLBACK).
+        </p>
+        <div class="modal-footer full-width">
+          <button type="button" class="btn btn-ghost" data-close="bookingModal">Bekor qilish</button>
+          <button type="submit" class="btn btn-primary">Saqlash (COMMIT)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- New Guest Modal -->
+  <div class="modal-backdrop hidden" id="guestModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Yangi mehmon qo'shish</h2>
+        <button class="icon-btn" data-close="guestModal" aria-label="Yopish">&times;</button>
+      </div>
+      <form id="guestForm" class="modal-body form-grid">
+        <label>
+          Ism
+          <input type="text" name="ism" required maxlength="50" />
+        </label>
+        <label>
+          Familiya
+          <input type="text" name="familiya" required maxlength="50" />
+        </label>
+        <label>
+          Passport (AA1234567)
+          <input type="text" name="passport" required maxlength="9" placeholder="AA1234567" />
+        </label>
+        <label>
+          Telefon (+998XXXXXXXXX)
+          <input type="text" name="telefon" required maxlength="13" placeholder="+998901234567" />
+        </label>
+        <label class="full-width">
+          Email (ixtiyoriy)
+          <input type="email" name="email" maxlength="100" placeholder="ism@mail.uz" />
+        </label>
+        <div class="modal-footer full-width">
+          <button type="button" class="btn btn-ghost" data-close="guestModal">Bekor qilish</button>
+          <button type="submit" class="btn btn-primary">Qo'shish</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- New Payment Modal -->
+  <div class="modal-backdrop hidden" id="paymentModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>To'lov qo'shish</h2>
+        <button class="icon-btn" data-close="paymentModal" aria-label="Yopish">&times;</button>
+      </div>
+      <form id="paymentForm" class="modal-body form-grid">
+        <label class="full-width">
+          Bron
+          <select name="bron_id" id="pBron" required></select>
+        </label>
+        <label>
+          Summa (so'm)
+          <input type="number" name="summa" id="pSumma" required min="1" step="1000" />
+        </label>
+        <label>
+          Usul
+          <select name="usul" id="pUsul">
+            <option value="Naqd">Naqd</option>
+            <option value="Karta">Karta</option>
+            <option value="O'tkazma">O'tkazma</option>
+          </select>
+        </label>
+        <div class="modal-footer full-width">
+          <button type="button" class="btn btn-ghost" data-close="paymentModal">Bekor qilish</button>
+          <button type="submit" class="btn btn-primary">To'lovni saqlash</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Move Room Modal -->
+  <div class="modal-backdrop hidden" id="moveModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Xonani almashtirish</h2>
+        <button class="icon-btn" data-close="moveModal" aria-label="Yopish">&times;</button>
+      </div>
+      <form id="moveForm" class="modal-body form-grid">
+        <input type="hidden" id="mBronId" />
+        <label class="full-width">
+          Yangi xona
+          <select id="mXona" required></select>
+        </label>
+        <p class="form-hint full-width">
+          PostgreSQL triggeri eski xonani bo'shatadi, yangi xonani band qiladi va narxni qayta hisoblaydi.
+        </p>
+        <div class="modal-footer full-width">
+          <button type="button" class="btn btn-ghost" data-close="moveModal">Bekor qilish</button>
+          <button type="submit" class="btn btn-primary">Ko'chirish</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
